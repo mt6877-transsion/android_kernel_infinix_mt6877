@@ -24,6 +24,7 @@
 #include <linux/fb.h>
 #include <linux/workqueue.h>
 #include <linux/delay.h>
+#include <linux/mutex.h>
 #include "conninfra.h"
 #include "emi_mng.h"
 #include "conninfra_core.h"
@@ -134,6 +135,20 @@ void conninfra_get_emi_phy_addr(enum connsys_emi_type type, phys_addr_t* base, u
 	}
 }
 EXPORT_SYMBOL(conninfra_get_emi_phy_addr);
+
+static DEFINE_MUTEX(g_subsys_pwr_lock);
+
+void conninfra_subsys_pwr_lock(void)
+{
+	mutex_lock(&g_subsys_pwr_lock);
+}
+EXPORT_SYMBOL(conninfra_subsys_pwr_lock);
+
+void conninfra_subsys_pwr_unlock(void)
+{
+	mutex_unlock(&g_subsys_pwr_lock);
+}
+EXPORT_SYMBOL(conninfra_subsys_pwr_unlock);
 
 int conninfra_pwr_on(enum consys_drv_type drv_type)
 {

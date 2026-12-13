@@ -195,6 +195,8 @@ void conninfra_get_emi_phy_addr(enum connsys_emi_type type, phys_addr_t* base, u
 /* power on/off */
 int conninfra_pwr_on(enum consys_drv_type drv_type);
 int conninfra_pwr_off(enum consys_drv_type drv_type);
+void conninfra_subsys_pwr_lock(void);
+void conninfra_subsys_pwr_unlock(void);
 
 /* To setup config relative data, ex: debug flag */
 void conninfra_config_setup(void);

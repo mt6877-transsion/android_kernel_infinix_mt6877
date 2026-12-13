@@ -1595,6 +1595,7 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	 */
 	if (!for_precal)
 	{
+		conninfra_subsys_pwr_lock();
 		if (conninfra_pwr_on(CONNDRV_TYPE_BT)) {
 			BTMTK_ERR("ConnInfra power on failed!");
 			ret = -EIO;
@@ -1613,11 +1614,15 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	if (bdev->bt_state == FUNC_ON) {
 		BTMTK_INFO("BT is already on, skip");
 		up(&bdev->halt_sem);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return 0;
 	} else if (bdev->bt_state != FUNC_OFF) {
 		BTMTK_ERR("BT is not at off state, uanble to on [%d]!",
 							bdev->bt_state);
 		up(&bdev->halt_sem);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return -EIO;
 	}
 	BTMTK_INFO("%s: CONNAC20_CHIPID[%d], bdev[0x%p], bt_state[%d]!",
@@ -1733,6 +1738,8 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	bdev->rst_count = 0;
 
 	up(&bdev->halt_sem);
+	if (!for_precal)
+		conninfra_subsys_pwr_unlock();
 
 	return 0;
 
@@ -1757,6 +1764,8 @@ mcu_error:
 
 conninfra_error:
 	bdev->bt_state = FUNC_OFF;
+	if (!for_precal)
+		conninfra_subsys_pwr_unlock();
 	return ret;
 }
 

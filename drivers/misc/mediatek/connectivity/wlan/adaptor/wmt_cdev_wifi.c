@@ -31,6 +31,7 @@
 
 #include "fw_log_wifi.h"
 #if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+#include "conninfra.h"
 #include "wifi_pwr_on.h"
 #else
 #include "wmt_exp.h"
@@ -469,12 +470,17 @@ ssize_t WIFI_write(struct file *filp, const char __user *buf, size_t count, loff
 				goto done;
 			}
 #if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+			conninfra_subsys_pwr_lock();
 			if (mtk_wcn_wlan_func_ctrl(WLAN_OPID_FUNC_ON) == MTK_WCN_BOOL_FALSE) {
+				conninfra_subsys_pwr_unlock();
 #else
 			if (mtk_wcn_wmt_func_on(WMTDRV_TYPE_WIFI) == MTK_WCN_BOOL_FALSE) {
 #endif
 				WIFI_ERR_FUNC("WMT turn on WIFI fail!\n");
 			} else {
+#if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+				conninfra_subsys_pwr_unlock();
+#endif
 				powered = 1;
 				retval = count;
 				WIFI_INFO_FUNC("WMT turn on WIFI success!\n");
@@ -544,13 +550,18 @@ ssize_t WIFI_write(struct file *filp, const char __user *buf, size_t count, loff
 			if (powered == 0) {
 				/* If WIFI is off, turn on WIFI first */
 #if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+				conninfra_subsys_pwr_lock();
 				if (mtk_wcn_wlan_func_ctrl(WLAN_OPID_FUNC_ON) == MTK_WCN_BOOL_FALSE) {
+					conninfra_subsys_pwr_unlock();
 #else
 				if (mtk_wcn_wmt_func_on(WMTDRV_TYPE_WIFI) == MTK_WCN_BOOL_FALSE) {
 #endif
 					WIFI_ERR_FUNC("WMT turn on WIFI fail!\n");
 					goto done;
 				} else {
+#if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+					conninfra_subsys_pwr_unlock();
+#endif
 					powered = 1;
 					WIFI_INFO_FUNC("WMT turn on WIFI success!\n");
 					wlan_mode = WLAN_MODE_HALT;
