@@ -60,7 +60,7 @@
 #define AW3644_REG_FLAG2			0x0B
 #define AW3644_REG_DEVICE_ID		0x0C
 
-#if defined(TRAN_KB7J_H615) || defined(TRAN_LC6)///////KB7J///////
+#if defined(TRAN_KB7J_H615) || defined(TRAN_LC6) || defined(CONFIG_MACH_MT6877)
 #define AW3644_LED2_LEVEL_NUM 30
 #define AW3644_LED2_LEVEL_TORCH 8
 #define AW3644_LED2_LEVEL_FLASH 30
@@ -306,7 +306,7 @@ static int aw3644_set_strobe_brightness(int channel, int regval)
 	return 0;
 }
 
-#if defined(TRAN_KB7J_H615) || defined(TRAN_LC6)///////KB7J///////
+#if defined(TRAN_KB7J_H615) || defined(TRAN_LC6) || defined(CONFIG_MACH_MT6877)
 static const int aw3644_led2_current[AW3644_LED2_LEVEL_NUM] = {//y=25 + 50*x
 	25,   75,   125,  175,  225,  275,  325,  375,
 	425,  475,  525,  575,  625,  675,  725,  775,
@@ -729,6 +729,17 @@ static int aw3644_ioctl(unsigned int cmd, unsigned long arg)
 				channel, (int)fl_arg->arg);
 		aw3644_operate(channel, fl_arg->arg);
 		break;
+	case FLASH_IOC_GET_DUTY_NUMBER:
+		fl_arg->arg = (channel == AW3644_CHANNEL_CH1) ?
+			AW3644_LEVEL_NUM : AW3644_LED2_LEVEL_NUM;
+		break;
+	case FLASH_IOC_GET_MAX_TORCH_DUTY:
+		fl_arg->arg = ((channel == AW3644_CHANNEL_CH1) ?
+			AW3644_LEVEL_TORCH : AW3644_LED2_LEVEL_TORCH) - 1;
+		break;
+	case FLASH_IOC_GET_HW_TIMEOUT:
+		fl_arg->arg = 400;
+		break;
 	default:
 		pr_info("No such command and arg(%d): (%d, %d)\n",
 				channel, _IOC_NR(cmd), (int)fl_arg->arg);
@@ -914,6 +925,8 @@ MODULE_DEVICE_TABLE(i2c, aw3644_i2c_id);
 #ifdef CONFIG_OF
 static const struct of_device_id aw3644_i2c_of_match[] = {
 	{.compatible = AW3644_DTNAME_I2C},
+	{.compatible = "mediatek,flashlights_aw36515_i2c"},
+	{.compatible = "awinic,aw36515"},
 	{},
 };
 MODULE_DEVICE_TABLE(of, aw3644_i2c_of_match);
