@@ -1599,6 +1599,7 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	bt_pwrctrl_pre_on();
 	if (!for_precal)
 	{
+		conninfra_subsys_pwr_lock();
 		if (conninfra_pwr_on(CONNDRV_TYPE_BT)) {
 			BTMTK_ERR("ConnInfra power on failed!");
 			ret = -EIO;
@@ -1617,11 +1618,15 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	if (cif_dev->bt_state == FUNC_ON) {
 		BTMTK_INFO("BT is already on, skip");
 		up(&cif_dev->halt_sem);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return 0;
 	} else if (cif_dev->bt_state != FUNC_OFF) {
 		BTMTK_ERR("BT is not at off state, uanble to on [%d]!",
 							cif_dev->bt_state);
 		up(&cif_dev->halt_sem);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return -EIO;
 	}
 	BTMTK_INFO("%s: CONNAC20_CHIPID[%d], bdev[0x%p], bt_state[%d]!",
@@ -1755,13 +1760,21 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 		BTMTK_INFO("%s: wait rst_flag", __func__);
 		wait_event_interruptible(cif_dev->rst_onoff_waitq, cif_dev->rst_flag == FALSE);
 		BTMTK_INFO("%s: wait rst_flag done", __func__);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return -EIO;
 	}
-	if (cif_dev->bt_state == FUNC_OFF || cif_dev->bt_state == RESET_START)
+	if (cif_dev->bt_state == FUNC_OFF || cif_dev->bt_state == RESET_START) {
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return -EIO;
+	}
 	/* case of whole chip reset */
-	if (ret == RET_PWRON_WHOLE_CHIP_RESET)
+	if (ret == RET_PWRON_WHOLE_CHIP_RESET) {
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return -EIO;
+	}
 	else if (ret) {
 		BTMTK_ERR("btmtk_intcmd_wmt_power_on fail");
 		skip_up_sem = TRUE;
@@ -1774,6 +1787,9 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 
 	/* Set bt to sleep mode */
 	btmtk_set_sleep(hdev, TRUE);
+
+	if (!for_precal)
+		conninfra_subsys_pwr_unlock();
 
 	return 0;
 
@@ -1801,6 +1817,8 @@ conninfra_error:
 	cif_dev->bt_state = FUNC_OFF;
 	if (!skip_up_sem)
 		up(&cif_dev->halt_sem);
+	if (!for_precal)
+		conninfra_subsys_pwr_unlock();
 	return ret;
 }
 
