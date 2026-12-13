@@ -1845,17 +1845,24 @@ int32_t btmtk_set_power_off(struct hci_dev *hdev, u_int8_t for_precal)
 	if (g_bt_trace_pt)
 		bt_dbg_tp_evt(TP_ACT_PWR_OFF, 0, 0, NULL);
 
+	if (!for_precal)
+		conninfra_subsys_pwr_lock();
+
 	down(&cif_dev->halt_sem);
 
 	if (cif_dev->bt_state == FUNC_OFF) {
 		BTMTK_WARN("Alread in off state, skip");
 		up(&cif_dev->halt_sem);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return 0;
 	/* Do not power off while chip reset thread is doing coredump */
 	} else if ((cif_dev->bt_state == FUNC_ON || cif_dev->bt_state == TURNING_ON)
 		   && cif_dev->rst_level != RESET_LEVEL_NONE) {
 		BTMTK_WARN("BT is coredump, ignore stack power off");
 		up(&cif_dev->halt_sem);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return 0;
 	}
 
@@ -1867,6 +1874,8 @@ int32_t btmtk_set_power_off(struct hci_dev *hdev, u_int8_t for_precal)
 		BTMTK_INFO("%s: wait rst_flag", __func__);
 		wait_event_interruptible(cif_dev->rst_onoff_waitq, cif_dev->rst_flag == FALSE);
 		BTMTK_INFO("%s: wait rst_flag done", __func__);
+		if (!for_precal)
+			conninfra_subsys_pwr_unlock();
 		return 0; // directly return since reset thread will perform turn off
 	}
 
@@ -1901,8 +1910,10 @@ int32_t btmtk_set_power_off(struct hci_dev *hdev, u_int8_t for_precal)
 
 	up(&cif_dev->halt_sem);
 	/* 6. ConnInfra hardware power off */
-	if (!for_precal)
+	if (!for_precal) {
 		conninfra_pwr_off(CONNDRV_TYPE_BT);
+		conninfra_subsys_pwr_unlock();
+	}
 	bt_pwrctrl_post_off();
 
 	/* Delay sending HW error to stack if it's whole chip reset,

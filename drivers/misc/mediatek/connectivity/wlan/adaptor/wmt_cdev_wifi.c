@@ -449,12 +449,17 @@ ssize_t WIFI_write(struct file *filp, const char __user *buf, size_t count, loff
 			}
 
 #if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+			conninfra_subsys_pwr_lock();
 			if (mtk_wcn_wlan_func_ctrl(WLAN_OPID_FUNC_OFF) == MTK_WCN_BOOL_FALSE) {
+				conninfra_subsys_pwr_unlock();
 #else
 			if (mtk_wcn_wmt_func_off(WMTDRV_TYPE_WIFI) == MTK_WCN_BOOL_FALSE) {
 #endif
 				WIFI_ERR_FUNC("WMT turn off WIFI fail!\n");
 			} else {
+#if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+				conninfra_subsys_pwr_unlock();
+#endif
 				WIFI_INFO_FUNC("WMT turn off WIFI success!\n");
 				powered = 0;
 				retval = count;

@@ -1783,7 +1783,7 @@ static int consys_spi_write_nolock(enum sys_spi_subsystem subsystem, unsigned in
 #ifndef CONFIG_FPGA_EARLY_PORTING
 	if (subsystem == SYS_SPI_TOP && addr == 0x380 && data == 0) {
 		pr_info("check who writes 0x380 to 0\n");
-		BUG_ON(1);
+		WARN_ON(1);
 		return CONNINFRA_SPI_OP_FAIL;
 	}
 
