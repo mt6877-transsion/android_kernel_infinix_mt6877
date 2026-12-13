@@ -487,6 +487,10 @@ int fsm_i2c_probe(struct i2c_client *i2c,
 			pr_info("dev_set_name fialed");
 		}
 		fsm_codec_register(&i2c->dev, fsm_dev->id);
+		{
+			extern void mtk_spk_set_type(unsigned int type);
+			mtk_spk_set_type(5); /* MTK_SPK_FOURSEMI_FS18XX */
+		}
 	}
 
 	dev_info(&i2c->dev, "i2c probe completed");

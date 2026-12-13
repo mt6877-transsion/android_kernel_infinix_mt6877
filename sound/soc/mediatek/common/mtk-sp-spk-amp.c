@@ -38,6 +38,12 @@
 #include "aw87339.h"
 #endif
 
+#if defined(CONFIG_SND_SOC_FS16XX) || defined(CONFIG_SND_SOC_FS18XX)
+extern int exfsm_i2c_probe(struct i2c_client *i2c,
+			   const struct i2c_device_id *id);
+extern int exfsm_i2c_remove(struct i2c_client *i2c);
+#endif
+
 #define MTK_SPK_NAME "Speaker Codec"
 #define MTK_SPK_REF_NAME "Speaker Codec Ref"
 static unsigned int mtk_spk_type;
@@ -81,6 +87,14 @@ static struct mtk_spk_i2c_ctrl mtk_spk_list[MTK_SPK_TYPE_NUM] = {
 		.codec_name = "tfa98xx",
 	},
 #endif /* CONFIG_SND_SOC_TFA9874 */
+#if defined(CONFIG_SND_SOC_FS16XX) || defined(CONFIG_SND_SOC_FS18XX)
+	[MTK_SPK_FOURSEMI_FS18XX] = {
+		.i2c_probe = exfsm_i2c_probe,
+		.i2c_remove = exfsm_i2c_remove,
+		.codec_dai_name = "fs16xx-aif",
+		.codec_name = "fs16xx",
+	},
+#endif
 };
 
 static int mtk_spk_i2c_probe(struct i2c_client *client,
@@ -129,6 +143,13 @@ int mtk_spk_get_type(void)
 	return mtk_spk_type;
 }
 EXPORT_SYMBOL(mtk_spk_get_type);
+
+void mtk_spk_set_type(unsigned int type)
+{
+	if (type < MTK_SPK_TYPE_NUM)
+		mtk_spk_type = type;
+}
+EXPORT_SYMBOL(mtk_spk_set_type);
 
 int mtk_spk_get_i2s_out_type(void)
 {

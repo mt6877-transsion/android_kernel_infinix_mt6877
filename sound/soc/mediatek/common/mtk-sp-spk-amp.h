@@ -21,6 +21,7 @@ struct mtk_spk_i2c_ctrl {
 #define MTK_SPK_MEDIATEK_MT6660_STR "MTK_SPK_MEDIATEK_MT6660"
 #define MTK_SPK_MEDIATEK_RT5512_STR "MTK_SPK_MEDIATEK_RT5512"
 #define MTK_SPK_NXP_TFA98XX_STR "MTK_SPK_NXP_TFAXXXX"
+#define MTK_SPK_FOURSEMI_FS18XX_STR "MTK_SPK_FOURSEMI_FS18XX"
 
 #define MTK_SPK_I2S_0_STR "MTK_SPK_I2S_0"
 #define MTK_SPK_I2S_1_STR "MTK_SPK_I2S_1"
@@ -39,6 +40,7 @@ enum mtk_spk_type {
 	MTK_SPK_MEDIATEK_MT6660,
 	MTK_SPK_NXP_TFA98XX,
 	MTK_SPK_MEDIATEK_RT5512,
+	MTK_SPK_FOURSEMI_FS18XX,
 	MTK_SPK_TYPE_NUM
 };
 
@@ -66,6 +68,7 @@ enum mtk_spk_i2s_type {
 };
 
 int mtk_spk_get_type(void);
+void mtk_spk_set_type(unsigned int type);
 int mtk_spk_get_i2s_out_type(void);
 int mtk_spk_get_i2s_in_type(void);
 int mtk_ext_spk_get_status(void);
