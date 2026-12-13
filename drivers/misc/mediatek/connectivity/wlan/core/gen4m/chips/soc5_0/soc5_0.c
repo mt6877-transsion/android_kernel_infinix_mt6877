@@ -25,7 +25,7 @@
 
 #define CFG_SUPPORT_VCODE_VDFS 1
 
-#if (CFG_SUPPORT_VCODE_VDFS == 1)
+#if (CFG_SUPPORT_VCODE_VDFS == 1) && defined(CONFIG_MACH_MT6771)
 #include <linux/pm_qos.h>
 #endif /*#ifndef CFG_SUPPORT_VCODE_VDFS*/
 
@@ -103,9 +103,9 @@ static uint8_t *soc5_0_apucCr4FwName[] = {
 ********************************************************************************
 */
 
-#if (CFG_SUPPORT_VCODE_VDFS == 1)
+#if (CFG_SUPPORT_VCODE_VDFS == 1) && defined(CONFIG_MACH_MT6771)
 static struct pm_qos_request wifi_req;
-#endif /*#if (CFG_SUPPORT_VCODE_VDFS == 1)*/
+#endif /*#if (CFG_SUPPORT_VCODE_VDFS == 1) && defined(CONFIG_MACH_MT6771)*/
 
 #if (CFG_SUPPORT_PRE_ON_PHY_ACTION == 1)
 #if CFG_MTK_ANDROID_EMI
@@ -497,7 +497,7 @@ void soc5_0_icapRiseVcoreClockRate(void)
 {
 	int value = 0;
 
-#if (CFG_SUPPORT_VCODE_VDFS == 1)
+#if (CFG_SUPPORT_VCODE_VDFS == 1) && defined(CONFIG_MACH_MT6771)
 	/* Enable VCore to 0.725 */
 
 	/* init */
@@ -532,7 +532,7 @@ void soc5_0_icapDownVcoreClockRate(void)
 {
 	int value = 0;
 
-#if (CFG_SUPPORT_VCODE_VDFS == 1)
+#if (CFG_SUPPORT_VCODE_VDFS == 1) && defined(CONFIG_MACH_MT6771)
 
 	/*init*/
 	if (!pm_qos_request_active(&wifi_req))
