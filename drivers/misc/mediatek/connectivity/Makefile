@@ -49,17 +49,30 @@ endif
 
 # for gen4m options
 export CONFIG_MTK_COMBO_WIFI_HIF=axi
+export MTK_ANDROID_WMT=y
+export MTK_ANDROID_EMI=y
+export MTK_WLAN_SERVICE=yes
+
+ifeq ($(CONFIG_MTK_COMBO_CHIP_CONSYS_6877),y)
+export MTK_COMBO_CHIP=CONNAC2X2_SOC5_0
+export BT_PLATFORM=6877
+export WLAN_CHIP_ID=6877
+export WIFI_IP_SET=1
+export CFG_FM_CHIP_ID=6877
+export CFG_MTK_FM_CHIP=mt6635
+export CONNAC_VER=2_0
+export CFG_BUILD_CONNAC2=true
+export CONFIG_MTK_CONNINFRA_CHIP_ID=0x6877
+else
 export MTK_COMBO_CHIP=SOC2_1X1
 export BT_PLATFORM=connac1x
 export WLAN_CHIP_ID=6781
-export MTK_ANDROID_WMT=y
-export MTK_ANDROID_EMI=y
 export WIFI_IP_SET=2
 export WIFI_ECO_VER=1
 export CFG_FM_CHIP_ID=6781
 export CFG_MTK_FM_CHIP=mt6631
-export MTK_WLAN_SERVICE=yes
 export CONNAC_VER=1_0
+endif
 
 ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
 # Do build-in for xxx.c checking
@@ -67,6 +80,15 @@ subdir-ccflags-y += -D MTK_WCN_REMOVE_KERNEL_MODULE
 subdir-ccflags-y += -D MTK_WCN_BUILT_IN_DRIVER
 endif
 
+ifeq ($(CONFIG_MTK_COMBO_CHIP_CONSYS_6877),y)
+obj-$(CONFIG_MTK_COMBO) += conninfra/
+obj-$(CONFIG_MTK_COMBO_WIFI) += wlan/adaptor/
+obj-$(CONFIG_MTK_COMBO_WIFI) += wlan/core/gen4m/
+obj-$(CONFIG_MTK_COMBO_BT) += bt/mt66xx/btif/
+obj-$(CONFIG_MTK_COMBO_GPS) += gps/
+obj-$(CONFIG_MTK_FMRADIO) += fmradio/
+obj-$(CONFIG_MTK_CONNFEM) += connfem/
+else
 obj-$(CONFIG_MTK_COMBO) += common/
 obj-$(CONFIG_MTK_COMBO_WIFI) += wlan/adaptor/
 obj-$(CONFIG_MTK_COMBO_CHIP_CONSYS_6781) += wlan/core/gen4m/
@@ -74,4 +96,4 @@ obj-$(CONFIG_MTK_COMBO_BT) += bt/mt66xx/wmt/
 obj-$(CONFIG_MTK_COMBO_GPS) += gps/
 obj-$(CONFIG_MTK_FMRADIO) += fmradio/
 obj-$(CONFIG_MTK_CONNFEM) += connfem/
-obj-$(CONFIG_MTK_FMRADIO) += fmradio/
+endif
