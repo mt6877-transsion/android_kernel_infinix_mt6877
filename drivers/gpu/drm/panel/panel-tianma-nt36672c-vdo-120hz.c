@@ -1069,7 +1069,6 @@ static int panel_ata_check(struct drm_panel *panel)
 static struct mtk_panel_funcs ext_funcs = {
 	.set_backlight_cmdq = tianma_setbacklight_cmdq,
 	.reset = panel_ext_reset,
-	.panel_power_off = NULL,
 	.ata_check = panel_ata_check,
 	.ext_param_set = mtk_panel_ext_param_set,
 };
