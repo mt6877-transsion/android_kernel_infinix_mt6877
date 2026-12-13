@@ -609,11 +609,29 @@ static int opfunc_pre_cal(struct msg_op_data *op)
 	sema_init(&g_conninfra_ctx.pre_cal_sema, 1);
 
 	for (i = 0; i < CAL_DRV_COUNT; i++) {
+		int target_bit = (0x1 << cal_drvs[i]);
+
 		drv_inst = &g_conninfra_ctx.drv_inst[cal_drvs[i]];
 		ret = msg_thread_send_1(&drv_inst->msg_ctx,
 				INFRA_SUBDRV_OPID_CAL_PWR_ON, cal_drvs[i]);
-		if (ret)
+		if (ret) {
 			pr_warn("driver [%d] power on fail\n", cal_drvs[i]);
+			continue;
+		}
+
+		while ((atomic_read(&g_conninfra_ctx.pre_cal_state) & target_bit) == 0) {
+			ret = down_timeout(&g_conninfra_ctx.pre_cal_sema,
+					msecs_to_jiffies(CONNINFRA_PRE_CAL_TIMEOUT));
+			if (ret == 0)
+				continue;
+			cur_state = atomic_read(&g_conninfra_ctx.pre_cal_state);
+			pr_info("[pre_cal] cur state =[%d]", cur_state);
+			if ((cur_state & target_bit) == 0) {
+				pr_info("[pre_cal] %s pwr_on callback is not back",
+					drv_name[cal_drvs[i]]);
+				osal_thread_show_stack(&drv_inst->msg_ctx.thread);
+			}
+		}
 	}
 
 	while (atomic_read(&g_conninfra_ctx.pre_cal_state) != pre_cal_done_state) {

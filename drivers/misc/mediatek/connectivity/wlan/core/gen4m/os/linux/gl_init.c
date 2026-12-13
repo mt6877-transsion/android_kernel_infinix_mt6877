@@ -5000,6 +5000,14 @@ static int32_t wlanProbe(void *pvData, void *pvDriverData)
 
 	if (i4Status == 0) {
 		wlanOnWhenProbeSuccess(prGlueInfo, prAdapter, FALSE);
+#if (CFG_SUPPORT_CONNINFRA == 1)
+		if (!conninfra_reg_readable() && conninfra_is_bus_hang() > 0) {
+			DBGLOG(INIT, ERROR,
+			       "wlanProbe: conninfra bus hang detected after probe, triggering whole chip reset\n");
+			glResetTrigger(prAdapter, RST_FLAG_WHOLE_RESET,
+				       (const uint8_t *)__FILE__, __LINE__);
+		}
+#endif
 		DBGLOG(INIT, INFO,
 		       "wlanProbe: probe success, feature set: 0x%llx, persistNetdev: %d\n",
 		       wlanGetSupportedFeatureSet(prGlueInfo),
