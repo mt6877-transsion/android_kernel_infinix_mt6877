@@ -453,8 +453,15 @@ static void mtk_dsi_mask(struct mtk_dsi *dsi, u32 offset, u32 mask, u32 data)
 static bool mtk_dsi_doze_state(struct mtk_dsi *dsi)
 {
 	struct drm_crtc *crtc = dsi->encoder.crtc;
-	struct mtk_crtc_state *state = to_mtk_crtc_state(crtc->state);
+	struct mtk_crtc_state *state;
 
+	if (!dsi->ext || !dsi->ext->funcs || !dsi->ext->funcs->doze_enable)
+		return false;
+
+	if (!crtc || !crtc->state)
+		return false;
+
+	state = to_mtk_crtc_state(crtc->state);
 	return state->prop_val[CRTC_PROP_DOZE_ACTIVE];
 }
 

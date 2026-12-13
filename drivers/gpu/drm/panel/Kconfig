@@ -794,3 +794,13 @@ config DRM_RT4831A_I2C
 	depends on OF
 	help
 	  Say Y here if you want to enable support for rt4831a.
+
+config DRM_PANEL_NT36672C_FHDP_DSI_VDO_TM_TM_120HZ_H777
+	tristate "Tianma NT36672C FHDP DSI VDO 120Hz panel for Transsion h777"
+	depends on OF
+	depends on DRM_MIPI_DSI
+	depends on BACKLIGHT_CLASS_DEVICE
+	help
+	  Say Y here if you want to enable support for the Tianma NT36672C
+	  1080x2460 120Hz MIPI DSI video-mode LCD panel used on Transsion
+	  h777 (x6815c_h777 / x6815d_h777) boards.
