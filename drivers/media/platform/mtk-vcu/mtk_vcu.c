@@ -1908,7 +1908,6 @@ static long mtk_vcu_unlocked_ioctl(struct file *file, unsigned int cmd,
 		ret = vcu_ipi_get(vcu_dev, arg);
 		break;
 	case VCU_GET_LOG_OBJECT:
-	case 0x4404760b:
 		ret = vcu_log_get(vcu_dev, arg);
 		break;
 #if !IS_ENABLED(CONFIG_VIDEO_MEDIATEK_VCODEC_LEGACY)
@@ -2113,7 +2112,6 @@ static long mtk_vcu_unlocked_compat_ioctl(struct file *file, unsigned int cmd,
 	case COMPAT_VCU_SET_OBJECT:
 	case VCU_GET_OBJECT:
 	case VCU_GET_LOG_OBJECT:
-	case 0x4404760b:
 #if !IS_ENABLED(CONFIG_VIDEO_MEDIATEK_VCODEC_LEGACY)
 	case VCU_SET_LOG_OBJECT:
 #endif
