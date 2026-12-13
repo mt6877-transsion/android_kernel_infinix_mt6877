@@ -1368,4 +1368,11 @@ config TOUCHSCREEN_MTK_TOUCH
 
 	  To compile this dirver for used touch IC.
 
+config TOUCHSCREEN_MTK_NT36xxx_NOFLASH_COMMON
+	bool "Novatek NT36xxx SPI No-Flash touchscreen driver"
+	depends on SPI
+	help
+	  Say Y here to enable standalone Novatek NT36xxx SPI4 No-Flash
+	  touchscreen support for Transsion h777 boards.
+
 endif
