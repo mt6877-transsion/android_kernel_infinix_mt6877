@@ -386,11 +386,12 @@ static int axiDmaSetup(struct platform_device *pdev,
 	if (ret)
 		goto exit;
 	ret = of_reserved_mem_device_init(&pdev->dev);
-	if (ret) {
+	if (ret && ret != -EBUSY) {
 		DBGLOG(INIT, ERROR, "of_reserved_mem_device_init failed(%d).\n",
 				ret);
 		goto exit;
 	}
+	ret = 0;
 #else
 	ret = of_dma_configure(&pdev->dev, pdev->dev.of_node, true);
 	if (ret) {
@@ -768,17 +769,23 @@ static int mtk_axi_probe(IN struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, (void *) prDriverData);
 
-	if (!axiCsrIoremap(pdev))
+	if (!axiCsrIoremap(pdev)) {
+		pr_err("[wlan] mtk_axi_probe: axiCsrIoremap failed\n");
 		goto exit;
+	}
 
 	ret = axiDmaSetup(pdev, prDriverData);
-	if (ret)
+	if (ret) {
+		pr_err("[wlan] mtk_axi_probe: axiDmaSetup failed (%d)\n", ret);
 		goto exit;
+	}
 
 #if AXI_CFG_PREALLOC_MEMORY_BUFFER
 	ret = axiAllocHifMem(pdev, prDriverData);
-	if (ret)
+	if (ret) {
+		pr_err("[wlan] mtk_axi_probe: axiAllocHifMem failed (%d)\n", ret);
 		goto exit;
+	}
 #endif
 
 #if CFG_MTK_ANDROID_WMT
