@@ -531,15 +531,19 @@ static int vcu_log_get(struct mtk_vcu *vcu, unsigned long arg)
 	int ret;
 	unsigned char *user_data_addr = NULL;
 
+	if (!vcu || !vcu->vdec_log_info || !arg)
+		return -EINVAL;
+
 	user_data_addr = (unsigned char *)arg;
 
-	ret = wait_event_freezable(vcu->vdec_log_get_wq,
-				   atomic_read(&vcu->vdec_log_got));
-	if (ret != 0) {
-		pr_info("[VCU][%d] wait event return %d @%s\n",
-			vcu->vcuid, ret, __func__);
+	ret = wait_event_interruptible_timeout(vcu->vdec_log_get_wq,
+					       atomic_read(&vcu->vdec_log_got),
+					       msecs_to_jiffies(100));
+	if (ret < 0)
 		return ret;
-	}
+
+	if (!atomic_read(&vcu->vdec_log_got))
+		return -EAGAIN;
 
 	ret = copy_to_user(user_data_addr, vcu->vdec_log_info,
 			   (unsigned long)sizeof(struct log_test_nofuse));
@@ -1904,6 +1908,7 @@ static long mtk_vcu_unlocked_ioctl(struct file *file, unsigned int cmd,
 		ret = vcu_ipi_get(vcu_dev, arg);
 		break;
 	case VCU_GET_LOG_OBJECT:
+	case 0x4404760b:
 		ret = vcu_log_get(vcu_dev, arg);
 		break;
 #if !IS_ENABLED(CONFIG_VIDEO_MEDIATEK_VCODEC_LEGACY)
@@ -2108,6 +2113,7 @@ static long mtk_vcu_unlocked_compat_ioctl(struct file *file, unsigned int cmd,
 	case COMPAT_VCU_SET_OBJECT:
 	case VCU_GET_OBJECT:
 	case VCU_GET_LOG_OBJECT:
+	case 0x4404760b:
 #if !IS_ENABLED(CONFIG_VIDEO_MEDIATEK_VCODEC_LEGACY)
 	case VCU_SET_LOG_OBJECT:
 #endif
