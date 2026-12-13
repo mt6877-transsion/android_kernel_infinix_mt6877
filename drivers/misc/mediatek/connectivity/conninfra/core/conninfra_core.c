@@ -1960,7 +1960,7 @@ void conninfra_core_pre_cal_blocking(void)
 		ret = osal_trylock_sleepable_lock(&cal_info->pre_cal_lock);
 		if (ret) {
 			if (cal_info->status == PRE_CAL_NOT_INIT || cal_info->status == PRE_CAL_SCHEDULED) {
-				pr_info("[%s] [pre_cal] ret=[%d] status=[%d]", __func__, ret, cal_info->status);
+				pr_info_ratelimited("[%s] [pre_cal] ret=[%d] status=[%d]", __func__, ret, cal_info->status);
 				osal_unlock_sleepable_lock(&cal_info->pre_cal_lock);
 				if (conninfra_is_pre_cal_timeout_by_cb_not_registered(&start) == 1)
 					break;
@@ -1970,7 +1970,7 @@ void conninfra_core_pre_cal_blocking(void)
 			osal_unlock_sleepable_lock(&cal_info->pre_cal_lock);
 			break;
 		} else {
-			pr_info("[%s] [pre_cal] ret=[%d] status=[%d]", __func__, ret, cal_info->status);
+			pr_info_ratelimited("[%s] [pre_cal] ret=[%d] status=[%d]", __func__, ret, cal_info->status);
 			osal_sleep_ms(100);
 		}
 	}
