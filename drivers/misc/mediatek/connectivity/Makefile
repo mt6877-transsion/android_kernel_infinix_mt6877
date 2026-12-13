@@ -63,6 +63,7 @@ export CFG_MTK_FM_CHIP=mt6635
 export CONNAC_VER=2_0
 export CFG_BUILD_CONNAC2=true
 export CONFIG_MTK_CONNINFRA_CHIP_ID=0x6877
+export ADAPTOR_OPTS=CONNAC2X2_SOC3_0
 else
 export MTK_COMBO_CHIP=SOC2_1X1
 export BT_PLATFORM=connac1x
@@ -81,6 +82,7 @@ subdir-ccflags-y += -D MTK_WCN_BUILT_IN_DRIVER
 endif
 
 ifeq ($(CONFIG_MTK_COMBO_CHIP_CONSYS_6877),y)
+obj-$(CONFIG_MTK_COMBO) += common/
 obj-$(CONFIG_MTK_COMBO) += conninfra/
 obj-$(CONFIG_MTK_COMBO_WIFI) += wlan/adaptor/
 obj-$(CONFIG_MTK_COMBO_WIFI) += wlan/core/gen4m/
