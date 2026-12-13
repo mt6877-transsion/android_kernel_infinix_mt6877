@@ -531,6 +531,8 @@ static void nvt_ts_mp_callback(const struct firmware *fw, void *context)
 	release_firmware(fw);
 }
 
+static void nvt_ts_hw_reset(struct nvt_ts_data *ts);
+
 static void nvt_ts_fw_callback(const struct firmware *fw, void *context)
 {
 	struct nvt_ts_data *ts = context;
@@ -545,6 +547,7 @@ static void nvt_ts_fw_callback(const struct firmware *fw, void *context)
 
 	dev_info(&ts->spi->dev, "found firmware novatek_ts_fw.bin (%zu bytes), streaming to SRAM...\n", fw->size);
 	mutex_lock(&ts->lock);
+	nvt_ts_hw_reset(ts);
 	ret = nvt_load_firmware(ts, fw);
 	mutex_unlock(&ts->lock);
 	if (ret)
@@ -824,8 +827,8 @@ static int nvt_ts_spi_probe(struct spi_device *spi)
 			dev_warn(&spi->dev, "devm_gpio_request_one failed for irq_gpio: %d\n", ret);
 	}
 
-	/* Overclock SPI touch transfer clock from 8 MHz to 12 MHz to reduce packet read latency */
-	spi->max_speed_hz = 12000000;
+	/* Match stock SPI touch transfer clock (8 MHz) */
+	spi->max_speed_hz = 8000000;
 	spi->mode = SPI_MODE_0;
 	spi->bits_per_word = 8;
 	ret = spi_setup(spi);
@@ -835,36 +838,33 @@ static int nvt_ts_spi_probe(struct spi_device *spi)
 	}
 
 	/*
-	 * Non-destructive boot: Check chip identification first.
-	 * LK/bootloader already preloaded firmware into volatile SRAM on NO-FLASH chip.
-	 * Only perform hardware reset and firmware re-flash if chip identification fails.
+	 * Identify the Novatek silicon trim, then always load volatile SRAM
+	 * firmware (novatek_ts_fw.bin) via built-in or userspace ueventd helper.
 	 */
 	ret = nvt_check_chip_id(ts);
-	if (ret == 0) {
-		dev_info(&spi->dev, "Touch IC identified; preserving preloaded SRAM firmware from bootloader\n");
-		ts->fw_loaded = true;
-	} else {
-		dev_warn(&spi->dev, "Touch IC not identified (ret=%d); performing hw reset and firmware reload\n", ret);
-		nvt_ts_hw_reset(ts);
+	if (ret == 0)
+		dev_info(&spi->dev, "Novatek touch IC identified; requesting SRAM firmware\n");
+	else
+		dev_warn(&spi->dev, "Touch IC not identified before reset (ret=%d); resetting and requesting firmware\n", ret);
 
-		/* Attempt synchronous load first (e.g. built-in firmware in vmlinux) */
-		ret = request_firmware(&fw_builtin, "novatek_ts_fw.bin", &spi->dev);
-		if (ret == 0 && fw_builtin) {
-			dev_info(&spi->dev, "found built-in novatek_ts_fw.bin (%zu bytes), streaming to SRAM...\n", fw_builtin->size);
-			mutex_lock(&ts->lock);
-			ret = nvt_load_firmware(ts, fw_builtin);
-			mutex_unlock(&ts->lock);
-			if (ret)
-				dev_err(&spi->dev, "built-in firmware load failed: %d\n", ret);
-			else
-				dev_info(&spi->dev, "built-in novatek_ts_fw.bin loaded and IC booted successfully\n");
-			release_firmware(fw_builtin);
-		} else {
-			/* Fallback to asynchronous request via userspace ueventd */
-			dev_info(&spi->dev, "requesting novatek_ts_fw.bin asynchronously...\n");
-			request_firmware_nowait(THIS_MODULE, true, "novatek_ts_fw.bin",
-						&spi->dev, GFP_KERNEL, ts, nvt_ts_fw_callback);
-		}
+	/* Attempt non-blocking direct load first (built-in or already-mounted fs) */
+	ret = request_firmware_direct(&fw_builtin, "novatek_ts_fw.bin", &spi->dev);
+	if (ret == 0 && fw_builtin) {
+		dev_info(&spi->dev, "found built-in novatek_ts_fw.bin (%zu bytes), streaming to SRAM...\n", fw_builtin->size);
+		mutex_lock(&ts->lock);
+		nvt_ts_hw_reset(ts);
+		ret = nvt_load_firmware(ts, fw_builtin);
+		mutex_unlock(&ts->lock);
+		if (ret)
+			dev_err(&spi->dev, "built-in firmware load failed: %d\n", ret);
+		else
+			dev_info(&spi->dev, "built-in novatek_ts_fw.bin loaded and IC booted successfully\n");
+		release_firmware(fw_builtin);
+	} else {
+		/* Fallback to asynchronous request via userspace ueventd */
+		dev_info(&spi->dev, "requesting novatek_ts_fw.bin asynchronously...\n");
+		request_firmware_nowait(THIS_MODULE, true, "novatek_ts_fw.bin",
+					&spi->dev, GFP_KERNEL, ts, nvt_ts_fw_callback);
 	}
 
 	/* Standalone input device named "mtk-tpd" matching exact stock contract */
