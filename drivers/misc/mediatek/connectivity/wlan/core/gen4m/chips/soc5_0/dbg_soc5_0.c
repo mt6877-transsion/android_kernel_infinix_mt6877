@@ -16,6 +16,12 @@
 #ifdef SOC5_0
 
 #include "precomp.h"
+#ifndef WF_WFDMA_HOST_DMA0_WPDMA_DBG_IDX_ADDR
+#define WF_WFDMA_HOST_DMA0_WPDMA_DBG_IDX_ADDR (WF_WFDMA_HOST_DMA0_BASE + 0x124)
+#endif
+#ifndef WF_WFDMA_HOST_DMA0_WPDMA_DBG_PROBE_ADDR
+#define WF_WFDMA_HOST_DMA0_WPDMA_DBG_PROBE_ADDR (WF_WFDMA_HOST_DMA0_BASE + 0x128)
+#endif
 #include "soc5_0.h"
 #include "coda/soc5_0/wf_wfdma_host_dma0.h"
 #include "coda/soc5_0/wf_wfdma_mcu_dma0.h"
