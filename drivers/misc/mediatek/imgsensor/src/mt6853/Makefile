@@ -110,3 +110,5 @@ endif
 ifeq ($(ARCH_MTK_PROJECT), k6833v1_64_mt6317)
 	subdir-ccflags-y += -DNEED_LATE_INITCALL
 endif
+
+obj-y += ../common/v1_1/h777_cameras.o
