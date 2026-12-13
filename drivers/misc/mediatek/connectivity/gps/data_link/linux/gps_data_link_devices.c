@@ -113,7 +113,7 @@ int gps_dl_dma_buf_alloc2(enum gps_dl_link_id_enum link_id)
 		return -1;
 	}
 
-	of_dma_configure(p_dev->dev, p_dev->dev->of_node);
+	of_dma_configure(p_dev->dev, p_dev->dev->of_node, true);
 
 	if (!p_dev->dev->coherent_dma_mask)
 		p_dev->dev->coherent_dma_mask = DMA_BIT_MASK(32);
