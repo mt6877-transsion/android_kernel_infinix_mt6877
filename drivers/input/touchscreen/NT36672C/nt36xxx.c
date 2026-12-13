@@ -12,6 +12,7 @@
 #include <linux/input/mt.h>
 #include <linux/of_gpio.h>
 #include <linux/of_irq.h>
+#include <linux/of_platform.h>
 
 #if defined(CONFIG_FB)
 #ifdef CONFIG_DRM_MSM
@@ -1561,30 +1562,42 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		goto err_gpio_config_failed;
 	}
 
-	/* get pinctrl handler from of node */
-	nt36672_pinctrl = devm_pinctrl_get(
-		ts->client->controller->dev.parent);
-	if (IS_ERR_OR_NULL(nt36672_pinctrl)) {
-		NVT_ERR("Failed to get pinctrl handler[need confirm]");
-		nt36672_pinctrl = NULL;
-		goto err_gpio_config_failed;
-	}
+	/* get pinctrl handler from /touch first, then spi controller */
+	{
+		struct device_node *np_touch = of_find_node_by_path("/touch");
+		struct platform_device *pdev_touch = np_touch ? of_find_device_by_node(np_touch) : NULL;
+		struct pinctrl_state *pin_eint = NULL;
 
-	/* default spi mode */
-	nt36672_spi_mode_default = pinctrl_lookup_state(
-				nt36672_pinctrl, PINCTRL_STATE_SPI_DEFAULT);
-	if (IS_ERR_OR_NULL(nt36672_spi_mode_default)) {
-		ret = PTR_ERR(nt36672_spi_mode_default);
-		NVT_ERR("Failed to get pinctrl state:%s, r:%d",
-				PINCTRL_STATE_SPI_DEFAULT, ret);
-		nt36672_spi_mode_default = NULL;
-		goto err_pinctrl_failed;
-	}
+		if (pdev_touch)
+			nt36672_pinctrl = devm_pinctrl_get(&pdev_touch->dev);
+		if (IS_ERR_OR_NULL(nt36672_pinctrl))
+			nt36672_pinctrl = devm_pinctrl_get(ts->client->controller->dev.parent);
 
-	ret = pinctrl_select_state(nt36672_pinctrl,
-					nt36672_spi_mode_default);
-	if (ret < 0)
-		NVT_ERR("Failed to select default pinstate, r:%d", ret);
+		if (IS_ERR_OR_NULL(nt36672_pinctrl)) {
+			NVT_ERR("Failed to get pinctrl handler[need confirm]");
+			nt36672_pinctrl = NULL;
+		} else {
+			nt36672_spi_mode_default = pinctrl_lookup_state(nt36672_pinctrl, "state_spi_mode");
+			if (IS_ERR_OR_NULL(nt36672_spi_mode_default))
+				nt36672_spi_mode_default = pinctrl_lookup_state(nt36672_pinctrl, PINCTRL_STATE_SPI_DEFAULT);
+			if (!IS_ERR_OR_NULL(nt36672_spi_mode_default)) {
+				ret = pinctrl_select_state(nt36672_pinctrl, nt36672_spi_mode_default);
+				if (ret < 0)
+					NVT_ERR("Failed to select spi pinstate, r:%d", ret);
+			} else {
+				nt36672_spi_mode_default = NULL;
+			}
+
+			pin_eint = pinctrl_lookup_state(nt36672_pinctrl, "state_eint_as_int");
+			if (!IS_ERR_OR_NULL(pin_eint)) {
+				ret = pinctrl_select_state(nt36672_pinctrl, pin_eint);
+				if (ret < 0)
+					NVT_ERR("Failed to select eint pinstate, r:%d", ret);
+			}
+		}
+		if (np_touch)
+			of_node_put(np_touch);
+	}
 
 	mutex_init(&ts->lock);
 	mutex_init(&ts->xbuf_lock);
@@ -1674,8 +1687,17 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		goto err_input_register_device_failed;
 	}
 	//---set int-pin & request irq---
-	client->irq = gpio_to_irq(ts->irq_gpio);
-	if (client->irq) {
+	if (gpio_is_valid(ts->irq_gpio))
+		client->irq = gpio_to_irq(ts->irq_gpio);
+	if (client->irq <= 0) {
+		struct device_node *np_touch = of_find_node_by_path("/touch");
+
+		if (np_touch) {
+			client->irq = irq_of_parse_and_map(np_touch, 0);
+			of_node_put(np_touch);
+		}
+	}
+	if (client->irq > 0) {
 		NVT_LOG("int_trigger_type=%d\n", ts->int_trigger_type);
 		ts->irq_enabled = true;
 		ret = request_threaded_irq(client->irq, NULL, nvt_ts_work_func,
@@ -1749,7 +1771,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		goto err_create_nvt_fwu_wq_failed;
 	}
 	kthread_init_delayed_work(&ts->nvt_fwu_dw, Boot_Update_Firmware);
-	kthread_queue_delayed_work(nvt_fwu_worker, &ts->nvt_fwu_dw, msecs_to_jiffies(14000));
+	kthread_queue_delayed_work(nvt_fwu_worker, &ts->nvt_fwu_dw, msecs_to_jiffies(3000));
 	NVT_LOG("start kthread_queue_delayed_work nt36672c\n");
 #endif
 
