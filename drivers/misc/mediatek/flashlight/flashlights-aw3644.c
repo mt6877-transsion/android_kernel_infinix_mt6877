@@ -192,6 +192,9 @@ static int aw3644_pinctrl_init(struct platform_device *pdev)
 	/* Flashlight HWEN pin initialization */
 	aw3644_hwen_high = pinctrl_lookup_state(aw3644_pinctrl,
 		AW3644_PINCTRL_STATE_HWEN_HIGH);
+	if (IS_ERR(aw3644_hwen_high))
+		aw3644_hwen_high = pinctrl_lookup_state(aw3644_pinctrl,
+			"aw36515hwen_high");
 	if (IS_ERR(aw3644_hwen_high)) {
 		pr_info("Failed to init (%s)\n",
 			AW3644_PINCTRL_STATE_HWEN_HIGH);
@@ -199,6 +202,9 @@ static int aw3644_pinctrl_init(struct platform_device *pdev)
 	}
 	aw3644_hwen_low = pinctrl_lookup_state(aw3644_pinctrl,
 		AW3644_PINCTRL_STATE_HWEN_LOW);
+	if (IS_ERR(aw3644_hwen_low))
+		aw3644_hwen_low = pinctrl_lookup_state(aw3644_pinctrl,
+			"aw36515hwen_low");
 	if (IS_ERR(aw3644_hwen_low)) {
 		pr_info("Failed to init (%s)\n", AW3644_PINCTRL_STATE_HWEN_LOW);
 		ret = PTR_ERR(aw3644_hwen_low);
@@ -961,6 +967,7 @@ static int aw3644_remove(struct platform_device *dev)
 #ifdef CONFIG_OF
 static const struct of_device_id aw3644_of_match[] = {
 	{.compatible = AW3644_DTNAME},
+	{.compatible = "mediatek,flashlights_aw36515"},
 	{},
 };
 MODULE_DEVICE_TABLE(of, aw3644_of_match);
