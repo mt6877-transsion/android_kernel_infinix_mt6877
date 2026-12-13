@@ -84,7 +84,7 @@ uint32_t fwDbgLevel = WIFI_FW_LOG_DBG;
 #define WIFI_FW_LOG_CMD_ON_OFF        0
 #define WIFI_FW_LOG_CMD_SET_LEVEL     1
 
-#if (CFG_ANDORID_CONNINFRA_SUPPORT == 1)
+#ifndef CONNLOG_TYPE_WIFI
 #define CONNLOG_TYPE_WIFI 0 /* CONN_DEBUG_TYPE_WIFI */
 #endif
 
