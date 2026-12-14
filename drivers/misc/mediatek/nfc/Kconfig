@@ -27,3 +27,10 @@ config MTK_NFC_CLKBUF_ENABLE
 	  whether STMicroelectronics solution or not.
 	  If NFC solution is not STMicroelectronics,
 	  this configuration SHOULD be set.
+
+config NFC_PN553_DEVICES
+	bool "NXP PN553/PN8xT NCI NFC I2C driver"
+	depends on I2C
+	help
+	  Enable NXP PN553/PN8xT NFC I2C controller driver (/dev/pn553)
+	  with eSE power control support.
