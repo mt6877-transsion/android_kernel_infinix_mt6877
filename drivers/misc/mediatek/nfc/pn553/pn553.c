@@ -1166,11 +1166,11 @@ static int pn544_parse_dt(struct device *dev,
                 return -EINVAL;
 
         data->ese_pwr_gpio = of_get_named_gpio(np, "nxp,pn544-ese-pwr", 0);
-        if ((!gpio_is_valid(data->ese_pwr_gpio)))
-                return -EINVAL;
+        if (!gpio_is_valid(data->ese_pwr_gpio))
+                pr_info("%s: optional nxp,pn544-ese-pwr not present\n", __func__);
         data->iso_rst_gpio = of_get_named_gpio(np, "nxp,pn544-iso-pwr-rst", 0);
-        if ((!gpio_is_valid(data->iso_rst_gpio)))
-                return -EINVAL;
+        if (!gpio_is_valid(data->iso_rst_gpio))
+                pr_info("%s: optional nxp,pn544-iso-pwr-rst not present\n", __func__);
 #else
         data->ven_gpio = of_get_named_gpio_flags(np,
                                         "nxp,gpio_ven", 0, NULL);
@@ -1285,12 +1285,14 @@ static int pn544_probe(struct i2c_client *client,
         pr_err("%s : not able to set ven_gpio as output\n", __func__);
         goto err_firm;
     }
-    ret = gpio_direction_output(pn544_dev->ese_pwr_gpio, 0);
-    if (ret < 0) {
-        pr_err("%s : not able to set ese_pwr gpio as output\n", __func__);
-        goto err_ese_pwr;
+    if (gpio_is_valid(pn544_dev->ese_pwr_gpio)) {
+        ret = gpio_direction_output(pn544_dev->ese_pwr_gpio, 0);
+        if (ret < 0) {
+            pr_err("%s : not able to set ese_pwr gpio as output\n", __func__);
+            goto err_ese_pwr;
+        }
     }
-    if (platform_data->firm_gpio) {
+    if (gpio_is_valid(pn544_dev->firm_gpio)) {
         ret = gpio_direction_output(pn544_dev->firm_gpio, 0);
         if (ret < 0) {
             pr_err("%s : not able to set firm_gpio as output\n",
@@ -1299,10 +1301,12 @@ static int pn544_probe(struct i2c_client *client,
         }
     }
 #ifdef ISO_RST
-    ret = gpio_direction_output(pn544_dev->iso_rst_gpio, 0);
-    if (ret < 0) {
-        pr_err("%s : not able to set iso rst gpio as output\n", __func__);
-        goto err_iso_rst;
+    if (gpio_is_valid(pn544_dev->iso_rst_gpio)) {
+        ret = gpio_direction_output(pn544_dev->iso_rst_gpio, 0);
+        if (ret < 0) {
+            pr_err("%s : not able to set iso rst gpio as output\n", __func__);
+            goto err_iso_rst;
+        }
     }
 #endif
     /* init mutex and queues */
