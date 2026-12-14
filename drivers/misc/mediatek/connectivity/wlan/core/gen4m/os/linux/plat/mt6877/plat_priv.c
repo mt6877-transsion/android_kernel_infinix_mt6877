@@ -134,7 +134,12 @@ int32_t kalBoostCpu(IN struct ADAPTER *prAdapter,
 
 	uint32_t u4ClusterNum = topo_ctrl_get_nr_clusters();
 
-	prGlueInfo = *((struct GLUE_INFO **)wiphy_priv(wlanGetWiphy()));
+	if (prAdapter && prAdapter->prGlueInfo)
+		prGlueInfo = prAdapter->prGlueInfo;
+	else if (wlanGetWiphy())
+		prGlueInfo = (struct GLUE_INFO *)wiphy_priv(wlanGetWiphy());
+	if (!prGlueInfo)
+		return 0;
 	ASSERT(u4ClusterNum <= MAX_CLUSTER_NUM);
 	/* ACAO, we dont have to set core number */
 	i4Freq = (u4TarPerfLevel >= u4BoostCpuTh) ? MAX_CPU_FREQ : -1;
