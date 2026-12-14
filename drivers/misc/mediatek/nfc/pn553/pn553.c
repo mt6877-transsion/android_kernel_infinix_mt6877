@@ -506,6 +506,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
             pn544_dev->nfc_ven_enabled = true;
             if (pn544_dev->spi_ven_enabled == false || (pn544_dev->chip_pwr_scheme == PN80T_EXT_PMU_SCHEME)) {
                 gpio_set_value(pn544_dev->ven_gpio, 1);
+                usleep_range(10000, 10100);
             }
         } else if (arg == 0) {
             /* power off */
@@ -522,6 +523,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
             if ((pn544_dev->spi_ven_enabled == false && !(pn544_dev->secure_timer_cnt))
             || (pn544_dev->chip_pwr_scheme == PN80T_EXT_PMU_SCHEME)) {
                 gpio_set_value(pn544_dev->ven_gpio, 0);
+                usleep_range(10000, 10100);
             }
             /* HiKey Compilation fix */
             #ifndef HiKey_620_COMPILATION_FIX
@@ -542,11 +544,13 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 p61_update_access_state(pn544_dev, P61_STATE_WIRED, false);
             }
 #ifdef ISO_RST
-            gpio_set_value(pn544_dev->iso_rst_gpio, 0);
-            msleep(50);
-            gpio_set_value(pn544_dev->iso_rst_gpio, 1);
-            msleep(50);
-            pr_info("%s ISO RESET from DWP DONE\n", __func__);
+            if (gpio_is_valid(pn544_dev->iso_rst_gpio)) {
+                gpio_set_value(pn544_dev->iso_rst_gpio, 0);
+                msleep(50);
+                gpio_set_value(pn544_dev->iso_rst_gpio, 1);
+                msleep(50);
+                pr_info("%s ISO RESET from DWP DONE\n", __func__);
+            }
 #endif
         } else if (arg == 4) {
             pr_info("%s FW dwldioctl called from NFC \n", __func__);
@@ -554,7 +558,27 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
             if (pn544_dev->firm_gpio) {
                 p61_update_access_state(pn544_dev, P61_STATE_DWNLD, true);
                 gpio_set_value(pn544_dev->firm_gpio, 1);
-                msleep(10);
+                usleep_range(10000, 10100);
+            }
+        } else if (arg == 5) {
+            /* VEN power-cycle reset (PN8xT HAL) */
+            pr_info("%s VEN power cycle reset\n", __func__);
+            pn544_dev->nfc_ven_enabled = true;
+            if ((pn544_dev->spi_ven_enabled == false && !(pn544_dev->secure_timer_cnt))
+            || (pn544_dev->chip_pwr_scheme == PN80T_EXT_PMU_SCHEME)) {
+                gpio_set_value(pn544_dev->ven_gpio, 0);
+                usleep_range(10000, 10100);
+                gpio_set_value(pn544_dev->ven_gpio, 1);
+                usleep_range(10000, 10100);
+            }
+        } else if (arg == 6) {
+            /* FW download pin off (PN8xT HAL) */
+            pr_info("%s FW dwnld off\n", __func__);
+            if (pn544_dev->firm_gpio) {
+                if (current_state & P61_STATE_DWNLD)
+                    p61_update_access_state(pn544_dev, P61_STATE_DWNLD, false);
+                gpio_set_value(pn544_dev->firm_gpio, 0);
+                usleep_range(10000, 10100);
             }
         }
         else {
@@ -1332,7 +1356,8 @@ static int pn544_probe(struct i2c_client *client,
     #endif
 #ifdef ISO_RST
     /* Setting ISO RESET pin high to power ESE during init */
-    gpio_set_value(pn544_dev->iso_rst_gpio, 1);
+    if (gpio_is_valid(pn544_dev->iso_rst_gpio))
+        gpio_set_value(pn544_dev->iso_rst_gpio, 1);
 #endif
     /* request irq.  the irq is set whenever the chip has data available
      * for reading.  it is cleared when all data has been read.
