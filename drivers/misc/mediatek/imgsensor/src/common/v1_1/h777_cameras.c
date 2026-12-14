@@ -1527,7 +1527,8 @@ static kal_uint32 s5kjn1_feature_control(MSDK_SENSOR_FEATURE_ENUM feat_id,
             kal_uint16 shutter = *(kal_uint16 *)feature_data;
             kal_uint16 frame_length = *((kal_uint16 *)feature_data + 4);
             if (shutter < 4) shutter = 4;
-            if (frame_length < 3486) frame_length = 3486;
+            if (frame_length < s5kjn1_sensor.min_frame_length)
+                frame_length = s5kjn1_sensor.min_frame_length;
             spin_lock(&s5kjn1_lock);
             s5kjn1_sensor.shutter = shutter;
             s5kjn1_sensor.frame_length = frame_length;
@@ -1598,13 +1599,22 @@ static kal_uint32 s5kjn1_control(enum MSDK_SCENARIO_ID_ENUM scenario_id,
         write_regs_16(s5kjn1_scen1_regs, ARRAY_SIZE(s5kjn1_scen1_regs), s5kjn1_sensor.i2c_write_id);
         break;
     case MSDK_SCENARIO_ID_HIGH_SPEED_VIDEO:
-        s5kjn1_sensor.pclk = 280000000;
+        s5kjn1_sensor.pclk = 600000000;
         s5kjn1_sensor.line_length = 2848;
         s5kjn1_sensor.frame_length = 1754;
         s5kjn1_sensor.min_frame_length = 1754;
         s5kjn1_sensor.autoflicker_en = 0;
         spin_unlock(&s5kjn1_lock);
         write_regs_16(s5kjn1_scen3_regs, ARRAY_SIZE(s5kjn1_scen3_regs), s5kjn1_sensor.i2c_write_id);
+        break;
+    case MSDK_SCENARIO_ID_CUSTOM2:
+        s5kjn1_sensor.pclk = 560000000;
+        s5kjn1_sensor.line_length = 4096;
+        s5kjn1_sensor.frame_length = 2274;
+        s5kjn1_sensor.min_frame_length = 2274;
+        s5kjn1_sensor.autoflicker_en = 0;
+        spin_unlock(&s5kjn1_lock);
+        write_regs_16(s5kjn1_scen2_regs, ARRAY_SIZE(s5kjn1_scen2_regs), s5kjn1_sensor.i2c_write_id);
         break;
     case MSDK_SCENARIO_ID_CAMERA_PREVIEW:
     default:
@@ -2540,6 +2550,7 @@ static kal_uint32 hi1631q_get_info(enum MSDK_SCENARIO_ID_ENUM scenario_id,
                                   MSDK_SENSOR_CONFIG_STRUCT *cfg)
 {
     if (!info) return ERROR_INVALID_PARA;
+    memset(info, 0, sizeof(*info));
     info->SensorClockPolarity = SENSOR_CLOCK_POLARITY_LOW;
     info->SensorClockFallingPolarity = SENSOR_CLOCK_POLARITY_LOW;
     info->SensorHsyncPolarity = SENSOR_CLOCK_POLARITY_LOW;
@@ -2549,6 +2560,13 @@ static kal_uint32 hi1631q_get_info(enum MSDK_SCENARIO_ID_ENUM scenario_id,
     info->MIPIsensorType = MIPI_OPHY_NCSI2;
     info->SettleDelayMode = MIPI_SETTLEDELAY_AUTO;
     info->SensorOutputDataFormat = SENSOR_OUTPUT_FORMAT_RAW_B;
+    info->SensorResetActiveHigh = 0;
+    info->SensorResetDelayCount = 5;
+    info->SensorDrivingCurrent = 2;
+    info->AEShutDelayFrame = 0;
+    info->AESensorGainDelayFrame = 0;
+    info->AEISPGainDelayFrame = 2;
+    info->FrameTimeDelayFrame = 2;
     info->CaptureDelayFrame = 2;
     info->PreviewDelayFrame = 2;
     info->VideoDelayFrame = 2;
@@ -2750,23 +2768,64 @@ static kal_uint32 hi1631q_feature_control(MSDK_SENSOR_FEATURE_ENUM feat_id,
         break;
     case SENSOR_FEATURE_SET_STREAMING_RESUME:
         if (feature_data && *feature_data != 0) {
-            hi1631q_sensor.shutter = (kal_uint32)*feature_data;
+            kal_uint32 shutter = (kal_uint32)*feature_data;
+            if (shutter < 4) shutter = 4;
+            hi1631q_sensor.shutter = shutter;
+            write_cmos_sensor_16(0x020c, (kal_uint16)(shutter >> 16), hi1631q_sensor.i2c_write_id);
+            write_cmos_sensor_16(0x020a, (kal_uint16)(shutter & 0xFFFF), hi1631q_sensor.i2c_write_id);
         }
-        write_cmos_sensor_16(0x000b, 0x0001, hi1631q_sensor.i2c_write_id);
+        write_cmos_sensor_16(0x0b00, 0x0100, hi1631q_sensor.i2c_write_id);
         mdelay(10);
         break;
     case SENSOR_FEATURE_SET_STREAMING_SUSPEND:
-        write_cmos_sensor_16(0x000b, 0x0000, hi1631q_sensor.i2c_write_id);
+        write_cmos_sensor_16(0x0b00, 0x0000, hi1631q_sensor.i2c_write_id);
         mdelay(10);
+        break;
+    case SENSOR_FEATURE_SET_SHUTTER_FRAME_TIME:
+        if (feature_data) {
+            kal_uint32 shutter = (kal_uint32)(*(kal_uint16 *)feature_data);
+            kal_uint32 frame_length = (kal_uint32)(*((kal_uint16 *)feature_data + 4));
+            if (shutter < 4) shutter = 4;
+            if (frame_length < hi1631q_sensor.min_frame_length)
+                frame_length = hi1631q_sensor.min_frame_length;
+            if (shutter > frame_length - 6)
+                frame_length = shutter + 6;
+            spin_lock(&hi1631q_lock);
+            hi1631q_sensor.shutter = shutter;
+            hi1631q_sensor.frame_length = frame_length;
+            spin_unlock(&hi1631q_lock);
+            write_cmos_sensor_16(0x020e, (kal_uint16)(frame_length & 0xFFFF), hi1631q_sensor.i2c_write_id);
+            write_cmos_sensor_16(0x020c, (kal_uint16)(shutter >> 16), hi1631q_sensor.i2c_write_id);
+            write_cmos_sensor_16(0x020a, (kal_uint16)(shutter & 0xFFFF), hi1631q_sensor.i2c_write_id);
+        }
         break;
     case SENSOR_FEATURE_SET_ESHUTTER:
         if (feature_data_32) {
-            hi1631q_sensor.shutter = *feature_data_32;
+            kal_uint32 shutter = *feature_data_32;
+            kal_uint32 frame_length;
+            if (shutter < 4) shutter = 4;
+            spin_lock(&hi1631q_lock);
+            hi1631q_sensor.shutter = shutter;
+            if (shutter > hi1631q_sensor.min_frame_length - 6)
+                frame_length = shutter + 6;
+            else
+                frame_length = hi1631q_sensor.min_frame_length;
+            hi1631q_sensor.frame_length = frame_length;
+            spin_unlock(&hi1631q_lock);
+            write_cmos_sensor_16(0x020e, (kal_uint16)(frame_length & 0xFFFF), hi1631q_sensor.i2c_write_id);
+            write_cmos_sensor_16(0x020c, (kal_uint16)(shutter >> 16), hi1631q_sensor.i2c_write_id);
+            write_cmos_sensor_16(0x020a, (kal_uint16)(shutter & 0xFFFF), hi1631q_sensor.i2c_write_id);
         }
         break;
     case SENSOR_FEATURE_SET_GAIN:
         if (feature_data_16) {
-            hi1631q_sensor.gain = *feature_data_16;
+            kal_uint16 gain = *feature_data_16;
+            kal_uint8 reg_gain;
+            if (gain < 64) gain = 64;
+            if (gain > 1024) gain = 1024;
+            hi1631q_sensor.gain = gain;
+            reg_gain = (kal_uint8)((gain / 4) - 16);
+            write_cmos_sensor_8(0x0213, reg_gain, hi1631q_sensor.i2c_write_id);
         }
         break;
     case SENSOR_FEATURE_GET_LENS_DRIVER_ID:
