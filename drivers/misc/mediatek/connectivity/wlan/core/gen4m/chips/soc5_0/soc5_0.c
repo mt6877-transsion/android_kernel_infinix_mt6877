@@ -2653,6 +2653,7 @@ int soc5_0_wlanPreCalPwrOn(void)
 
 	/* wf driver power on */
 	if (wf_pwr_on_consys_mcu() != 0) {
+		pr_err("[MTK-WIFI] soc5_0_wlanPreCalPwrOn: wf_pwr_on_consys_mcu failed\n");
 		update_pre_cal_status(0);
 		return CONNINFRA_CB_RET_CAL_FAIL_POWER_OFF;
 	}
@@ -2895,6 +2896,8 @@ int soc5_0_wlanPreCalPwrOn(void)
 		eFailReason);
 
 	if (eFailReason != POWER_ON_INIT_DONE) {
+		pr_err("[MTK-WIFI] soc5_0_wlanPreCalPwrOn failed: eFailReason=%d\n",
+		       eFailReason);
 
 		/* set FW own after power on consys mcu to
 		 * keep Driver/FW/HW state sync

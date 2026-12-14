@@ -5002,8 +5002,11 @@ static int32_t wlanProbe(void *pvData, void *pvDriverData)
 		wlanOnWhenProbeSuccess(prGlueInfo, prAdapter, FALSE);
 #if (CFG_SUPPORT_CONNINFRA == 1)
 		if (!conninfra_reg_readable() && conninfra_is_bus_hang() > 0) {
-			DBGLOG(INIT, ERROR,
-			       "wlanProbe: conninfra bus hang detected after probe, triggering whole chip reset\n");
+			extern u_int8_t g_IsWfsysBusHang;
+
+			pr_err("[MTK-WIFI] wlanProbe: conninfra bus hang detected after probe, triggering whole chip reset\n");
+			g_IsWfsysBusHang = TRUE;
+			glSetRstReasonString("wlanProbe bus hang");
 			glResetTrigger(prAdapter, RST_FLAG_WHOLE_RESET,
 				       (const uint8_t *)__FILE__, __LINE__);
 		}

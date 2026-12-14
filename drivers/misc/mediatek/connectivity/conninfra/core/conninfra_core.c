@@ -608,7 +608,8 @@ static int opfunc_pre_cal(struct msg_op_data *op)
 	atomic_set(&g_conninfra_ctx.pre_cal_state, 0);
 	sema_init(&g_conninfra_ctx.pre_cal_sema, 1);
 
-	for (i = 0; i < CAL_DRV_COUNT; i++) {
+	/* Power on Wi-Fi before BT during pre-cal so WFSYS gets clean conn_infra state first */
+	for (i = CAL_DRV_COUNT - 1; i >= 0; i--) {
 		int target_bit = (0x1 << cal_drvs[i]);
 
 		drv_inst = &g_conninfra_ctx.drv_inst[cal_drvs[i]];
