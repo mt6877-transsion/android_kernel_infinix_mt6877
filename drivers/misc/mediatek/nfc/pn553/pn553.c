@@ -139,8 +139,19 @@ static void pn544_disable_irq(struct pn544_dev *pn544_dev)
     spin_lock_irqsave(&pn544_dev->irq_enabled_lock, flags);
     if (pn544_dev->irq_enabled) {
         disable_irq_nosync(pn544_dev->client->irq);
-        disable_irq_wake(pn544_dev->client->irq);
         pn544_dev->irq_enabled = false;
+    }
+    spin_unlock_irqrestore(&pn544_dev->irq_enabled_lock, flags);
+}
+
+static void pn544_enable_irq(struct pn544_dev *pn544_dev)
+{
+    unsigned long flags;
+
+    spin_lock_irqsave(&pn544_dev->irq_enabled_lock, flags);
+    if (!pn544_dev->irq_enabled) {
+        pn544_dev->irq_enabled = true;
+        enable_irq(pn544_dev->client->irq);
     }
     spin_unlock_irqrestore(&pn544_dev->irq_enabled_lock, flags);
 }
@@ -149,20 +160,13 @@ static irqreturn_t pn544_dev_irq_handler(int irq, void *dev_id)
 {
     struct pn544_dev *pn544_dev = dev_id;
 
+    if (device_may_wakeup(&pn544_dev->client->dev))
+        pm_wakeup_event(&pn544_dev->client->dev, 5000);
+
     pn544_disable_irq(pn544_dev);
-    /* HiKey Compilation fix */
-    #ifndef HiKey_620_COMPILATION_FIX
-    if (sIsWakeLocked == false)
-    {
-        wake_lock(&nfc_wake_lock);
-        sIsWakeLocked = true;
-    } else {
-            pr_debug("%s already wake locked!\n", __func__);
-    }
-    #endif
+
     /* Wake up waiting readers */
     wake_up(&pn544_dev->read_wq);
-
 
     return IRQ_HANDLED;
 }
@@ -177,8 +181,6 @@ static ssize_t pn544_dev_read(struct file *filp, char __user *buf,
     if (count > MAX_BUFFER_SIZE)
         count = MAX_BUFFER_SIZE;
 
-    //pr_debug("%s : reading   %zu bytes.\n", __func__, count);
-
     mutex_lock(&pn544_dev->read_mutex);
 
     if (!gpio_get_value(pn544_dev->irq_gpio)) {
@@ -188,17 +190,16 @@ static ssize_t pn544_dev_read(struct file *filp, char __user *buf,
         }
 
         while (1) {
-            pn544_dev->irq_enabled = true;
-            enable_irq(pn544_dev->client->irq);
-            enable_irq_wake(pn544_dev->client->irq);
-            ret = wait_event_interruptible(
-                    pn544_dev->read_wq,
-                    !pn544_dev->irq_enabled);
+            pn544_enable_irq(pn544_dev);
+            if (!gpio_get_value(pn544_dev->irq_gpio)) {
+                ret = wait_event_interruptible(
+                        pn544_dev->read_wq,
+                        !pn544_dev->irq_enabled);
+                if (ret)
+                    goto fail;
+            }
 
             pn544_disable_irq(pn544_dev);
-
-            if (ret)
-                goto fail;
 
             if (gpio_get_value(pn544_dev->irq_gpio))
                 break;
@@ -449,6 +450,11 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
         break;
         case P544_REL_DWPONOFF_WAIT:
             return release_dwpOnOff_wait();
+        break;
+        case PN544_SET_FW_DWNLD:
+            if (gpio_is_valid(pn544_dev->firm_gpio))
+                gpio_set_value(pn544_dev->firm_gpio, arg ? 1 : 0);
+            return 0;
         break;
         default:
         break;
@@ -1370,6 +1376,8 @@ static int pn544_probe(struct i2c_client *client,
         dev_err(&client->dev, "request_irq failed\n");
         goto err_request_irq_failed;
     }
+    device_init_wakeup(&client->dev, true);
+    device_set_wakeup_capable(&client->dev, true);
     enable_irq_wake(pn544_dev->client->irq);
     pn544_disable_irq(pn544_dev);
     i2c_set_clientdata(client, pn544_dev);

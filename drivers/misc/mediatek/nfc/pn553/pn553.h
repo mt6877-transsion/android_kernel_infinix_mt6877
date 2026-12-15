@@ -102,6 +102,7 @@
 */
 
 #define P544_SECURE_TIMER_SESSION _IOW(PN544_MAGIC, 0x0B, long)
+#define PN544_SET_FW_DWNLD        _IOW(PN544_MAGIC, 0x0C, long)
 
 #define MAX_ESE_ACCESS_TIME_OUT_MS 200 /*100 milliseconds*/
 
