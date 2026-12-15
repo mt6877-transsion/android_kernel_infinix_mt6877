@@ -1378,7 +1378,6 @@ static int pn544_probe(struct i2c_client *client,
     }
     device_init_wakeup(&client->dev, true);
     device_set_wakeup_capable(&client->dev, true);
-    enable_irq_wake(pn544_dev->client->irq);
     pn544_disable_irq(pn544_dev);
     i2c_set_clientdata(client, pn544_dev);
 #if HWINFO
@@ -1459,6 +1458,42 @@ static struct of_device_id pn544_i2c_dt_match[] = {
     {}
 };
 #endif
+static int pn544_suspend(struct device *dev)
+{
+    struct i2c_client *client = to_i2c_client(dev);
+    struct pn544_dev *dev_data = i2c_get_clientdata(client);
+
+    if (!dev_data)
+        return 0;
+
+    if (dev_data->nfc_ven_enabled) {
+        if (gpio_get_value(dev_data->irq_gpio)) {
+            pm_wakeup_event(dev, 5000);
+            return -EBUSY;
+        }
+        enable_irq_wake(client->irq);
+    }
+    return 0;
+}
+
+static int pn544_resume(struct device *dev)
+{
+    struct i2c_client *client = to_i2c_client(dev);
+    struct pn544_dev *dev_data = i2c_get_clientdata(client);
+
+    if (!dev_data)
+        return 0;
+
+    if (dev_data->nfc_ven_enabled)
+        disable_irq_wake(client->irq);
+    return 0;
+}
+
+static const struct dev_pm_ops pn544_pm_ops = {
+    .suspend = pn544_suspend,
+    .resume  = pn544_resume,
+};
+
 static struct i2c_driver pn544_driver = {
         .id_table   = pn544_id,
         .probe      = pn544_probe,
@@ -1470,6 +1505,7 @@ static struct i2c_driver pn544_driver = {
 #else
                 .name  = "pn544",
 #endif
+                .pm    = &pn544_pm_ops,
 #if DRAGON_NFC
                 .of_match_table = pn544_i2c_dt_match,
 #endif
