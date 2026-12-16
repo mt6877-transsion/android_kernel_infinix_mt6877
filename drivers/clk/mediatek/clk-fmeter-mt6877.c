@@ -589,7 +589,7 @@ unsigned int mt_get_subsys_freq(unsigned int ID)
 	output = ((temp * 26000)) / 1024; // Khz
 
 	clk_writel(con0, 0x8000);
-	pr_notice("[%d(%d)]con0: 0x%x, con1: 0x%x\n",
+	pr_debug("[%d(%d)]con0: 0x%x, con1: 0x%x\n",
 				ID, id, clk_readl(con0), clk_readl(con1));
 	fmeter_unlock(flags);
 

@@ -141,7 +141,7 @@ static ssize_t fw_log_wifi_read(struct file *filp, char __user *buf, size_t len,
 {
 	size_t ret = 0;
 
-	WIFI_INFO_FUNC_LIMITED("fw_log_wifi_read len --> %d\n", (uint32_t) len);
+	WIFI_DBG_FUNC("fw_log_wifi_read len --> %d\n", (uint32_t) len);
 
 	ret = connsys_log_read_to_user(CONNLOG_TYPE_WIFI, buf, len);
 
