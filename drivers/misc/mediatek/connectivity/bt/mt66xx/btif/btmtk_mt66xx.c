@@ -1584,7 +1584,6 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	struct sched_param sch_param;
 	struct btmtk_dev *bdev = hci_get_drvdata(hdev);
 	struct btmtk_btif_dev *cif_dev = (struct btmtk_btif_dev *)g_sbdev->cif_dev;
-	bool trigger_bus_hang_rst = false;
 
 	if (g_bt_trace_pt)
 		bt_dbg_tp_evt(TP_ACT_PWR_ON, 0, 0, NULL);
@@ -1650,9 +1649,6 @@ int32_t btmtk_set_power_on(struct hci_dev *hdev, u_int8_t for_precal)
 	ret = bt_hw_and_mcu_on();
 	if (ret) {
 		BTMTK_ERR("BT hardware and MCU on failed!");
-		if (!for_precal && !conninfra_reg_readable() &&
-		    conninfra_is_bus_hang() > 0)
-			trigger_bus_hang_rst = true;
 		goto mcu_error;
 	}
 
@@ -1823,11 +1819,6 @@ conninfra_error:
 		up(&cif_dev->halt_sem);
 	if (!for_precal)
 		conninfra_subsys_pwr_unlock();
-	if (trigger_bus_hang_rst) {
-		BTMTK_ERR("%s: conninfra bus hang detected, trigger whole chip reset!", __func__);
-		conninfra_trigger_whole_chip_rst(CONNDRV_TYPE_BT,
-				"bgfsys_power_on bus hang");
-	}
 	return ret;
 }
 
