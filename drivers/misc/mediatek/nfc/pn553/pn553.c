@@ -108,6 +108,7 @@ struct pn544_dev    {
     unsigned int        secure_timer_cnt;
     struct workqueue_struct *pSecureTimerCbWq;
     struct work_struct wq_task;
+    void                *kbuf;
 };
 /* HiKey Compilation fix */
 #ifndef HiKey_620_COMPILATION_FIX
@@ -175,8 +176,10 @@ static ssize_t pn544_dev_read(struct file *filp, char __user *buf,
         size_t count, loff_t *offset)
 {
     struct pn544_dev *pn544_dev = filp->private_data;
-    char tmp[MAX_BUFFER_SIZE];
     int ret;
+
+    if (!pn544_dev || !pn544_dev->kbuf)
+        return -ENODEV;
 
     if (count > MAX_BUFFER_SIZE)
         count = MAX_BUFFER_SIZE;
@@ -208,8 +211,9 @@ static ssize_t pn544_dev_read(struct file *filp, char __user *buf,
         }
     }
 
-    /* Read data */
-    ret = i2c_master_recv(pn544_dev->client, tmp, count);
+    /* Read data into DMA-safe heap buffer */
+    memset(pn544_dev->kbuf, 0, count);
+    ret = i2c_master_recv(pn544_dev->client, pn544_dev->kbuf, count);
     #ifndef HiKey_620_COMPILATION_FIX
     /* HiKey Compilation fix */
     if (sIsWakeLocked == true) {
@@ -234,7 +238,7 @@ static ssize_t pn544_dev_read(struct file *filp, char __user *buf,
                 __func__, ret);
         return -EIO;
     }
-    if (copy_to_user(buf, tmp, ret)) {
+    if (copy_to_user(buf, pn544_dev->kbuf, ret)) {
         pr_warning("%s : failed to copy to user space\n", __func__);
         return -EFAULT;
     }
@@ -249,21 +253,23 @@ static ssize_t pn544_dev_write(struct file *filp, const char __user *buf,
         size_t count, loff_t *offset)
 {
     struct pn544_dev  *pn544_dev;
-    char tmp[MAX_BUFFER_SIZE];
+    char *tmp;
     int ret;
 
     pn544_dev = filp->private_data;
+    if (!pn544_dev)
+        return -ENODEV;
 
     if (count > MAX_BUFFER_SIZE)
         count = MAX_BUFFER_SIZE;
 
-    if (copy_from_user(tmp, buf, count)) {
+    tmp = memdup_user(buf, count);
+    if (IS_ERR(tmp)) {
         pr_err("%s : failed to copy from user space\n", __func__);
-        return -EFAULT;
+        return PTR_ERR(tmp);
     }
 
-    //pr_debug("%s : writing %zu bytes.\n", __func__, count);
-    /* Write data */
+    /* Write data from DMA-safe heap buffer */
     ret = i2c_master_send(pn544_dev->client, tmp, count);
     if (ret != count) {
         pr_err("%s : i2c_master_send returned %d\n", __func__, ret);
@@ -273,6 +279,7 @@ static ssize_t pn544_dev_write(struct file *filp, const char __user *buf,
     /* pn544 seems to be slow in handling I2C write requests
      * so add 1ms delay after I2C send oparation */
     udelay(1000);
+    kfree(tmp);
 
     return ret;
 }
@@ -1240,12 +1247,8 @@ static int pn544_probe(struct i2c_client *client,
         ret = pn544_parse_dt(&client->dev, platform_data);
         if (ret)
         {
-            pr_info("%s pn544_parse_dt failed", __func__);
-        }
-        client->irq = gpio_to_irq(platform_data->irq_gpio);
-        if (client->irq < 0)
-        {
-            pr_info("%s gpio to irq failed", __func__);
+            pr_err("%s pn544_parse_dt failed\n", __func__);
+            return ret;
         }
     } else {
         platform_data = client->dev.platform_data;
@@ -1260,33 +1263,48 @@ static int pn544_probe(struct i2c_client *client,
         pr_err("%s : need I2C_FUNC_I2C\n", __func__);
         return  -ENODEV;
     }
-#if !DRAGON_NFC
-    ret = gpio_request(platform_data->irq_gpio, "nfc_int");
-    if (ret)
-        return  -ENODEV;
-    ret = gpio_request(platform_data->ven_gpio, "nfc_ven");
-    if (ret)
+
+    ret = gpio_request(platform_data->irq_gpio, "nfc_irq_gpio");
+    if (ret) {
+        pr_err("%s : unable to request nfc irq gpio [%d]\n", __func__, platform_data->irq_gpio);
+        return -ENODEV;
+    }
+    ret = gpio_request(platform_data->ven_gpio, "nfc_reset_gpio");
+    if (ret) {
+        pr_err("%s : unable to request nfc reset gpio [%d]\n", __func__, platform_data->ven_gpio);
         goto err_ven;
-    ret = gpio_request(platform_data->ese_pwr_gpio, "nfc_ese_pwr");
-    if (ret)
-        goto err_ese_pwr;
-    if (platform_data->firm_gpio) {
-        ret = gpio_request(platform_data->firm_gpio, "nfc_firm");
+    }
+    if (gpio_is_valid(platform_data->ese_pwr_gpio)) {
+        ret = gpio_request(platform_data->ese_pwr_gpio, "nfc-ese_pwr");
+        if (ret)
+            goto err_ese_pwr;
+    }
+    if (gpio_is_valid(platform_data->firm_gpio)) {
+        ret = gpio_request(platform_data->firm_gpio, "nfc_firm_gpio");
         if (ret)
             goto err_firm;
     }
 #ifdef ISO_RST
-    if(platform_data->iso_rst_gpio) {
+    if (gpio_is_valid(platform_data->iso_rst_gpio)) {
         ret = gpio_request(platform_data->iso_rst_gpio, "nfc_iso_rst");
         if (ret)
             goto err_iso_rst;
     }
 #endif
-#endif
+
     pn544_dev = kzalloc(sizeof(*pn544_dev), GFP_KERNEL);
     if (pn544_dev == NULL) {
         dev_err(&client->dev,
                 "failed to allocate memory for module data\n");
+        ret = -ENOMEM;
+        goto err_exit;
+    }
+
+    pn544_dev->kbuf = kmalloc(MAX_BUFFER_SIZE, GFP_KERNEL);
+    if (!pn544_dev->kbuf) {
+        dev_err(&client->dev,
+                "failed to allocate memory for pn544_dev->kbuf\n");
+        kfree(pn544_dev);
         ret = -ENOMEM;
         goto err_exit;
     }
@@ -1308,6 +1326,12 @@ static int pn544_probe(struct i2c_client *client,
     ret = gpio_direction_input(pn544_dev->irq_gpio);
     if (ret < 0) {
         pr_err("%s :not able to set irq_gpio as input\n", __func__);
+        goto err_ven;
+    }
+    client->irq = gpio_to_irq(pn544_dev->irq_gpio);
+    if (client->irq < 0) {
+        pr_err("%s : gpio_to_irq failed (%d)\n", __func__, client->irq);
+        ret = client->irq;
         goto err_ven;
     }
     ret = gpio_direction_output(pn544_dev->ven_gpio, 0);
@@ -1394,19 +1418,22 @@ static int pn544_probe(struct i2c_client *client,
     err_misc_register:
     mutex_destroy(&pn544_dev->read_mutex);
     mutex_destroy(&pn544_dev->p61_state_mutex);
+    kfree(pn544_dev->kbuf);
     kfree(pn544_dev);
     err_exit:
-    if (pn544_dev->firm_gpio)
+    if (gpio_is_valid(platform_data->firm_gpio))
         gpio_free(platform_data->firm_gpio);
     err_firm:
-    gpio_free(platform_data->ese_pwr_gpio);
+    if (gpio_is_valid(platform_data->ese_pwr_gpio))
+        gpio_free(platform_data->ese_pwr_gpio);
     err_ese_pwr:
     gpio_free(platform_data->ven_gpio);
     err_ven:
     gpio_free(platform_data->irq_gpio);
 #ifdef ISO_RST
     err_iso_rst:
-    gpio_free(platform_data->iso_rst_gpio);
+    if (gpio_is_valid(platform_data->iso_rst_gpio))
+        gpio_free(platform_data->iso_rst_gpio);
 #endif
     return ret;
 }
@@ -1422,17 +1449,20 @@ static int pn544_remove(struct i2c_client *client)
     mutex_destroy(&pn544_dev->p61_state_mutex);
     gpio_free(pn544_dev->irq_gpio);
     gpio_free(pn544_dev->ven_gpio);
-    gpio_free(pn544_dev->ese_pwr_gpio);
+    if (gpio_is_valid(pn544_dev->ese_pwr_gpio))
+        gpio_free(pn544_dev->ese_pwr_gpio);
     destroy_workqueue(pn544_dev->pSecureTimerCbWq);
 #ifdef ISO_RST
-    gpio_free(pn544_dev->iso_rst_gpio);
+    if (gpio_is_valid(pn544_dev->iso_rst_gpio))
+        gpio_free(pn544_dev->iso_rst_gpio);
 #endif
     pn544_dev->p61_current_state = P61_STATE_INVALID;
     pn544_dev->nfc_ven_enabled = false;
     pn544_dev->spi_ven_enabled = false;
 
-    if (pn544_dev->firm_gpio)
+    if (gpio_is_valid(pn544_dev->firm_gpio))
         gpio_free(pn544_dev->firm_gpio);
+    kfree(pn544_dev->kbuf);
     kfree(pn544_dev);
 
     return 0;
