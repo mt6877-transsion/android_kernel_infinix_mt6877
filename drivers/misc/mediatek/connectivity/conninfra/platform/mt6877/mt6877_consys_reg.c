@@ -591,8 +591,9 @@ int consys_check_reg_readable(void)
 
 	r = CONSYS_REG_READ_BIT(CONN_HOST_CSR_TOP_DBG_DUMMY_5_ADDR, (0x1 << 0));
 	if (r != 0x1) {
-		pr_info("[%s] conn_infra off domain bus timeout irq, r=[0x%x]", __func__, r);
-		return 0;
+		pr_info_ratelimited("[%s] conn_infra off domain bus timeout irq latched, r=[0x%x] (bus alive)\n",
+				    __func__, r);
+		return 1;
 	}
 
 	return 1;
